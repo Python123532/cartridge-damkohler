@@ -1,8 +1,8 @@
-# V1 dye protocol: measured mixing time for Designs A and B
+# Dye protocol: measured mixing time for Designs A and B
 
 Purpose: measure the time to ±5% uniformity, $`t_{\text{uniform}}`$, for each cartridge
-geometry and compare it with the 2-D solver predictions in `PREREGISTRATION.md`. No bacteria,
-no SRC and no biosafety cabinet are needed.
+geometry and compare it with the 2-D solver predictions in `PREREGISTRATION.md`. This needs no
+bacteria, no SRC and no biosafety cabinet.
 
 **Pre-registration first.** Commit `docs/PREREGISTRATION.md` (predicted mixing times)
 before the first injection.
@@ -31,7 +31,7 @@ before the first injection.
 
 ## 3. Calibration series (do it on each measurement day)
 
-The camera's intensity is not linear in dye concentration, so calibrate it.
+The camera's intensity response is nonlinear in dye concentration, so it has to be calibrated.
 
 1. Make 6 standards in the jar's own liquid volume: **0, 0.25, 0.5, 1.0, 1.5 and 2.0×** the
    final well-mixed concentration of one injection. With a 0.20 mL injection into 320 mL,
@@ -56,8 +56,8 @@ The camera's intensity is not linear in dye concentration, so calibrate it.
 5. Keep recording until the jar looks uniform, **plus 120 s**.
 6. Stop recording. Drain, rinse twice, and refill.
 
-**Replicates:** 5 per design, alternating A, B, A, B… so drift in the light or camera doesn't
-bias one design. Log every run, including failed ones, in `data/run_log.csv`:
+**Replicates:** 5 per design, alternating A, B, A, B… so that drift in the light or camera cannot
+bias one design. Log every run, failures included, in `data/run_log.csv`:
 date, design, replicate, temperature, file name, notes.
 
 ## 5. Analysis
@@ -76,5 +76,5 @@ Then run `python analysis/plot_measured_vs_predicted.py` to make the comparison 
 ## 6. Known limitations (state them on the board)
 
 - The image is a **projection** through the jar's depth, so it averages along the line of sight. It will read as more uniform than the 3-D field. Treat measured $`t_{\text{uniform}}`$ as a lower bound on the true point-wise value.
-- Window averaging also smooths small-scale structure. The solver uses cell-wise maxima.
+- Window averaging smooths small-scale structure as well, while the solver works from cell-wise maxima.
 - Food dye is a passive tracer. Bacteria are close to passive, but beads or alginate in the cartridge can hold dye back temporarily.

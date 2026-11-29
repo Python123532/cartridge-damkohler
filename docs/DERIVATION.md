@@ -1,7 +1,7 @@
 # Why cartridge geometry cannot control jar-scale dispersal
 
-Every step below can be derived by hand. Empirical correlations and assumed priors are marked
-**[input]**. Nothing in this file counts as a finding until the dye data exist.
+Every step below can be derived by hand. Empirical correlations and assumed priors carry an
+**[input]** tag. Until the dye data exist, nothing in this file counts as a finding.
 
 ---
 
@@ -17,15 +17,17 @@ $`\mathbf{u}\cdot\mathbf{n} = 0`$, and the liquid is incompressible, $`\nabla\cd
 
 **Assumptions:**
 
-1. **Dilute.** Cells don't change the flow; $`c`$ is a passive scalar.
-2. **No motility.** No swimming and no chemotaxis. Cells move only with the liquid.
+1. **Dilute.** The cells are too sparse to alter the flow, so $`c`$ behaves as a passive scalar.
+2. **No motility.** Swimming and chemotaxis are both ignored, so the cells go wherever the liquid
+   goes.
 3. **No settling.** Stokes settling of a 1 µm cell with $`\Delta\rho \approx 100`$ kg/m³ is
-   $`v_s = \Delta\rho\,g\,d^2/(18\mu) \approx 6\times10^{-8}`$ m/s, which is $`5\times10^{-7}`$ of the circulation velocity
-   (`timescales.settling_velocity`). The cell size and density are **[input]**.
-4. **Eddy diffusivity.** Turbulence enters only through a scalar $`D_t`$, which is swept over
-   $`10^{-5}`$–$`10^{-4}`$ m²/s **[input]**. No turbulence model is used.
+   $`v_s = \Delta\rho\,g\,d^2/(18\mu) \approx 6\times10^{-8}`$ m/s. That comes to $`5\times10^{-7}`$ of the circulation velocity
+   (`timescales.settling_velocity`). Cell size and density are both **[input]**.
+4. **Eddy diffusivity.** Turbulence enters only through a single scalar $`D_t`$, swept over
+   $`10^{-5}`$–$`10^{-4}`$ m²/s **[input]**. There is no turbulence model anywhere in the code.
 
-**Where geometry enters:** only through $`\mathbf{u}`$ and through *where* $`S`$ is nonzero.
+Geometry can reach the problem by exactly two routes: through $`\mathbf{u}`$, and through *where*
+$`S`$ is nonzero.
 
 ---
 
@@ -60,18 +62,19 @@ condition is
 V\frac{dc_0}{dt} = \int_V S\,dV - kVc_0 - \int_V q\,dV.
 ```
 
-**What this shows:**
+Three things follow from this.
 
-- At leading order the jar is a well-mixed reservoir: a single ODE for $`c_0(t)`$ *follows* from
-  the expansion; it isn't assumed.
-- Geometry enters $`c_0`$ only through $`\int S\,dV`$, the **total** release rate. Where the source
-  sits and what $`\mathbf{u}`$ looks like affect only $`c_1`$, which means spatial deviations of
-  relative size $`O(\varepsilon)`$.
-- So geometry can change the outcome only by changing how much is released. That is the shear
-  question (§5), not the transport question.
+- At leading order the jar behaves as a well-mixed reservoir. The single ODE for $`c_0(t)`$ is a
+  *result* of the expansion; I never had to assume it.
+- Geometry reaches $`c_0`$ only through $`\int S\,dV`$, the **total** release rate. Source
+  position and the shape of $`\mathbf{u}`$ touch only $`c_1`$, where they produce spatial
+  deviations of relative size $`O(\varepsilon)`$.
+- So the only way geometry can change the outcome is by changing how much gets released, which is
+  the shear question of §5.
 
-**Advection can't slow the mixing (a rigorous bound).** Let $`c' = c - \bar c`$ and drop the slow
-reaction terms. Then
+### Advection cannot slow the mixing: a rigorous bound
+
+Let $`c' = c - \bar c`$ and drop the slow reaction terms. Then
 
 ```math
 \frac{d}{dt}\int c'^2\,dV = -2D_t\int|\nabla c'|^2\,dV \le -2D_t\lambda_1\int c'^2\,dV,
@@ -81,8 +84,9 @@ where the advective term drops out by the same argument as above, and $`\lambda_
 nonzero Neumann eigenvalue of the domain (the Poincaré inequality). The variance therefore decays
 at least as fast as $`e^{-2D_t\lambda_1 t}`$ for **any** divergence-free flow.
 
-This bound uses the RMS deviation, not the ±5% maximum-deviation criterion used in the solver.
-It uses the eddy diffusivity $`D_t`$, not the correlation $`D_L`$.
+Two caveats attach to that bound. It is stated in terms of RMS deviation, whereas the solver's
+criterion is a ±5% maximum deviation. And the diffusivity in it is the eddy value $`D_t`$; the
+correlation value $`D_L`$ plays no part.
 
 ### The numbers (from `python -m p2.timescales`, which reads `results/t_uniform.csv`)
 
@@ -95,9 +99,9 @@ $`t_{\text{mix}} = 6.7`$–$`302`$ s. Against the biological ranges:
 | die-off (1.3–20 d) | $`3.8\times10^{-6}`$ – $`2.7\times10^{-3}`$ | 372× |
 | bead release (2–7 d) | $`1.1\times10^{-5}`$ – $`1.7\times10^{-3}`$ | 573× |
 
-The worst case (12×) is the pessimistic stagnant layer, the slowest flow and the lowest $`D_t`$,
-set against 1 h root capture. Even there $`\varepsilon \le 0.084`$. The biological ranges are
-**[input]** from other strains.
+The worst case (12×) combines the pessimistic stagnant layer, the slowest flow and the lowest
+$`D_t`$, set against 1 h root capture. Even there $`\varepsilon \le 0.084`$. The biological ranges
+are **[input]** from other strains.
 
 ---
 
@@ -122,12 +126,12 @@ t_{\text{mix}} = \kappa\frac{L^2}{D},\qquad \kappa = \frac{1}{\pi^2}\ln\frac{2|\
 | at an end (worst case) | 0 or 1 | 2.00 | 0.374 |
 | **airlift outlets, 57 mm in a 73.7 mm column** | 0.773 | 1.51 | **0.346** |
 
-**Caveats:** near $`x_0 = L/2`$ the first mode vanishes and the $`n = 2`$ mode sets
-$`t_{\text{mix}}`$. Early-time higher modes are ignored. The real jar is 3-D.
+Three things this estimate misses: near $`x_0 = L/2`$ the first mode vanishes and the $`n = 2`$
+mode sets $`t_{\text{mix}}`$; early-time higher modes are ignored throughout; and the real jar is 3-D.
 
 ---
 
-## 4. Crossover length $`L^*`$: a method, not a channel prediction
+## 4. Crossover length $`L^*`$, and what it is good for
 
 Set the transport time equal to the fastest biological time, so $`\mathrm{Da} = 1`$:
 
@@ -135,22 +139,23 @@ Set the transport time equal to the fastest biological time, so $`\mathrm{Da} = 
 \kappa\frac{L^{*2}}{D_L} = t_{\text{bio}} \quad\Longrightarrow\quad L^* = \sqrt{\frac{D_L\,t_{\text{bio}}}{\kappa}}.
 ```
 
-**Why advection makes this a lower bound.** If a net flow $`U`$ also carries material along the
-system, the transport time is at most $`\min(\kappa L^2/D_L,\; L/U)`$, which is no larger than the
+Advection is what makes this a lower bound. If a net flow $`U`$ also carries material along the
+system, the transport time is at most $`\min(\kappa L^2/D_L,\; L/U)`$, which can never exceed the
 dispersive estimate. A shorter transport time pushes the $`\mathrm{Da} = 1`$ crossover to *larger*
-$`L`$, so the dispersion-only $`L^*`$ can only underestimate it.
+$`L`$, so the dispersion-only $`L^*`$ can only come out too small.
 
-**What it does NOT give.** Plugging in the *jar's* $`D_L`$ (§6) and $`t_{\text{bio}} = 1`$ h gives
-$`L^* = 2.8`$–$`4.9`$ m across the two correlations and three values of $`\kappa`$ (`python -m p2.timescales`). That is an illustration of the method, not a prediction for any real
-system: a raft channel has its own cross-section, aeration and $`D_L`$. To make a channel claim,
-compute $`D_L`$ for that channel first.
+What the formula will not give you is a channel prediction. Plugging in the *jar's* $`D_L`$ (§6)
+and $`t_{\text{bio}} = 1`$ h gives $`L^* = 2.8`$–$`4.9`$ m across the two correlations and three
+values of $`\kappa`$ (`python -m p2.timescales`). Read that as an illustration of the method and
+nothing more: a raft channel has its own cross-section, aeration and $`D_L`$. Any claim about a
+channel has to start by computing $`D_L`$ for that channel.
 
 ---
 
-## 5. Where the mechanics stops
+## 5. The boundary of the mechanical argument
 
 §2 shows that geometry can only change the outcome through the **total release rate**
-$`\int S\,dV`$. In other words, through how bead release responds to flow shear. A common way
+$`\int S\,dV`$ — in other words, through how bead release responds to flow shear. A common way
 to write that is
 
 ```math
@@ -159,11 +164,12 @@ R(\tau) = R_0\left[1 + \beta\left(\frac{\tau}{\tau_{\text{ref}}}\right)^m\right]
 
 where $`\beta`$ is the dimensionless shear sensitivity. Nobody has measured $`\beta`$ for alginate
 beads releasing *Bacillus*, and the literature disagrees on whether it is large or near zero.
-That's a biological measurement, not a transport calculation; see `docs/OPEN_QUESTION.md`.
+Settling it calls for a biology experiment, and `docs/OPEN_QUESTION.md` lays out what that would
+involve.
 
 ---
 
-## 6. Inputs: cited, not derived
+## 6. Inputs taken from elsewhere
 
 | input | source | note |
 |---|---|---|
@@ -172,26 +178,30 @@ That's a biological measurement, not a transport calculation; see `docs/OPEN_QUE
 | Axial dispersion $`D_L = 0.35\,d^{4/3}(gu_G)^{1/3}`$ ($`K = 0.35`$ dimensionless) | Baird & Rice 1975, Eq. 11 | control; agrees with Deckwer within 4% for the jar |
 | Superficial gas velocity $`U_G = Q/(\pi D^2/4) = 9.6\times10^{-4}`$ m/s | jar CAD, pump setting | design value (not yet measured) |
 
-**The jar is outside the correlations' data range on three counts.** Baird & Rice correlate
-bubble-column data spanning $`d = 8.2`$–$`107`$ cm and $`u_G = 0.3`$–$`45`$ cm/s (their Table 1,
-which includes Deckwer's 20 cm column at 1.5–13 cm/s). They call their equation suitable only for
-"order-of-magnitude" estimates, urge caution for small-diameter columns and for short columns
-($`L/d < 5`$), and note that at very low gas rates, where bubbles rise individually, the turbulence
-model does not apply. The jar has $`d = 7.4`$ cm (slightly below), $`u_G = 0.096`$ cm/s (3× below
-the lowest data) and $`L/d \approx 1`$. So the correlation mixing times (0.8–2.4 s) are
-order-of-magnitude only. The 2-D solver range and the V1 dye measurement carry the argument.
+### The jar sits outside the correlations' data range, on three counts
+
+Baird & Rice correlate bubble-column data spanning $`d = 8.2`$–$`107`$ cm and
+$`u_G = 0.3`$–$`45`$ cm/s (their Table 1, which includes Deckwer's 20 cm column at 1.5–13 cm/s).
+They call their equation suitable only for "order-of-magnitude" estimates, urge caution for
+small-diameter columns and for short columns ($`L/d < 5`$), and note that at very low gas rates,
+where bubbles rise individually, the turbulence model does not apply. The jar has $`d = 7.4`$ cm
+(slightly below), $`u_G = 0.096`$ cm/s (3× below the lowest data) and $`L/d \approx 1`$. So the
+correlation mixing times (0.8–2.4 s) are good for an order of magnitude and no better. The weight
+of the argument sits on the 2-D solver range and the dye measurement.
 
 All three correlations were fitted on columns wider than the 74.4 mm jar.
 
-**The 2-D solver uses prescribed kinematics.** The flow is an assumed stream-function shape scaled
-to a peak speed $`U_0`$. It does not solve the Navier–Stokes equations. It tests how source
-location and circulation shape affect $`t_{\text{mix}}`$, not what the real flow is.
+### Prescribed kinematics in the 2-D solver
+
+The flow is an assumed stream-function shape, scaled to a peak speed $`U_0`$; the Navier–Stokes
+equations are never solved. What the solver can test is how source location and circulation shape
+affect $`t_{\text{mix}}`$. It says nothing about what the real flow field looks like.
 
 ---
 
-## 7. Limitations (named, not modelled)
+## 7. Limitations I have named but not modelled
 
 - 3-D structure, including azimuthal flow and the real bubble plume.
 - Roots: uptake geometry, exudates, biofilm.
 - Chemotaxis and motility (assumption 2).
-- Turbulence physics: $`D_t`$ is swept, not modelled.
+- Turbulence physics: $`D_t`$ is swept, never modelled.

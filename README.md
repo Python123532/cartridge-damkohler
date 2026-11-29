@@ -1,16 +1,16 @@
 # cartridge-damkohler
 
 Does the shape of a bacteria-releasing cartridge control what reaches the plant in a small
-hydroponic jar? A mechanical-engineering answer: compare how fast the jar mixes with how fast
-the biology happens.
+hydroponic jar? This project treats that as a mechanical-engineering problem, by comparing how
+fast the jar mixes against how fast the biology happens.
 
 **Result:** the jar mixes in 6.7–302 s, at least 12× faster than the fastest biological step
 ($`\mathrm{Da} \le 0.084`$), so cartridge geometry is very unlikely to control dispersal at jar
 scale. The one-page summary is in [`docs/RESULT.md`](docs/RESULT.md).
 
-**Status:** the mechanical question is taken as far as it goes. What's left is biological: how
-much flow shear changes bead release ($`\beta`$), which needs live bacteria and a flow rig. See
-[`docs/OPEN_QUESTION.md`](docs/OPEN_QUESTION.md).
+**Status:** the mechanical side is finished. What remains is a biological uncertainty: how much
+flow shear changes bead release ($`\beta`$). Settling that needs live bacteria and a flow rig.
+See [`docs/OPEN_QUESTION.md`](docs/OPEN_QUESTION.md).
 
 | layer | what | status |
 |---|---|---|
@@ -52,11 +52,13 @@ python analysis/plot_measured_vs_predicted.py
 
 ## Assumed vs measured
 
-Nothing is measured yet. Jar size, pump setting and source positions are design values from
-CAD. Flow speed $`U_0`$ and eddy diffusivity $`D_t`$ are assumed and swept. The biological time
-scales come from the literature, for other strains.
+No input here has been measured. Jar size, pump setting and source positions are design values
+taken from CAD. Flow speed $`U_0`$ and eddy diffusivity $`D_t`$ are assumed, then swept across a
+range. The biological time scales are literature values, and they were obtained for other strains.
 
 ## Limitations
 
-The flow is prescribed, not solved; 2-D only; the bubble-column correlations are used outside their
-data range (small jar, very low gas rate); no roots, chemotaxis or 3-D effects.
+The flow field is prescribed; the solver never computes it. Everything is 2-D. The
+bubble-column correlations get applied well outside the range of the data they were fitted to,
+since the jar is small and the gas rate very low. Roots, chemotaxis and 3-D effects
+are all absent.

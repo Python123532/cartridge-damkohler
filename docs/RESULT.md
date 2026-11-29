@@ -29,10 +29,10 @@ Time to ±5% uniformity, central case, three grids:
 | A, axisymmetric | 20.7 | 20.3 | 20.5 s | 2.3% |
 | B, planar | 22.5 | 22.8 | 22.9 s | 0.2% |
 
-The designs differ by less than 20%. The tests check no-flow diffusion against the exact
-$`e^{-\pi^2Dt/L^2}`$ decay, mass conservation, and the **flow direction**. Two earlier bugs in
-`designs.py` (A flowing down its own riser, and B's plume in the wrong place) passed every mass test,
-and only the direction tests caught them.
+The two designs come out within 20% of each other. The tests check no-flow diffusion against the
+exact $`e^{-\pi^2Dt/L^2}`$ decay, mass conservation, and the **flow direction**. That last one
+earned its place: two earlier bugs in `designs.py` (A flowing down its own riser, and B's plume
+in the wrong place) sailed through every mass test, and only the direction tests caught them.
 
 ## 3. Dye measurement
 
@@ -43,13 +43,14 @@ and only the direction tests caught them.
 
 The falsifier is anything above 600 s.
 
-## 4. Where it stops
+## 4. The handoff
 
-Transport isn't the lever at jar scale. The one remaining route is shear-dependent bead release,
-$`\beta`$, and the literature is split between a strong effect (Rittmann 1982, $`\tau^{0.58}`$) and
-none (Peyton & Characklis 1993, $`r^2 = 0.0004`$). Measuring it needs live bacteria, a flow
-rig and approvals, which makes it a biological question. See `docs/OPEN_QUESTION.md`.
+At jar scale, nothing about transport decides the outcome. The one route left open is
+shear-dependent bead release, $`\beta`$, where the literature is split between a strong effect
+(Rittmann 1982, $`\tau^{0.58}`$) and none at all (Peyton & Characklis 1993, $`r^2 = 0.0004`$).
+Measuring it would take live bacteria, a flow rig and approvals, which makes it a biological
+question. See `docs/OPEN_QUESTION.md`.
 
-**Limitations:** the flow is prescribed, not solved; 2-D, not 3-D; the correlations are
-outside their data range (jar diameter, gas rate and $`L/d`$ all below); jar values are from CAD, not measured; there are no
-roots.
+**Limitations:** the flow field is prescribed and never solved; the model is 2-D with no 3-D structure;
+the correlations are applied outside their data range in jar diameter, gas rate and $`L/d`$
+alike; every jar value comes from CAD rather than a measurement; and the model contains no roots.
