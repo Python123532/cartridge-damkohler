@@ -16,14 +16,14 @@ See [`docs/OPEN_QUESTION.md`](docs/OPEN_QUESTION.md).
 |---|---|---|
 | math | $`V_c`$, $`D_L`$, $`t_{\text{mix}}`$, Damköhler numbers, $`L^*`$ | done |
 | computation | 2-D solver, designs A and B, 3 grids, tests | done |
-| experiment | dye $`t_{\text{mix}}`$ for A and B | predicted; **measurement pending** |
+| experiment | Tier 1 bench tests: dye + conductivity $`t_{\text{mix}}`$, measured $`D_L`$, $`U_0`$, bead stability | protocols, analysis and pre-registered criteria ready; **measurement pending** |
 | biology | the open question on $`\beta`$ | written up, not attempted |
 
 ## Run
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                            # 6 tests: decay, mass, flow direction
+python -m pytest -q                  # 14 tests: solver (decay, mass, flow direction) + Tier 1 tools
 python -m p2.timescales              # analytical ladder + Damköhler bracket
 python scripts/run_designs.py        # A and B at 28/56/112 + sweep (~8 min)
 python scripts/ladder_figure.py      # figure 1
@@ -37,6 +37,19 @@ python analysis/dye_analysis.py --video ... --design A --replicate 1 --calibrati
 python analysis/plot_measured_vs_predicted.py
 ```
 
+Tier 1 bench tests (protocols in `docs/TIER1_PROTOCOLS.md`, pass criteria in
+`docs/PREREGISTRATION.md` Addendum 2):
+
+```bash
+python analysis/predicted_maps.py                 # predicted mixing maps
+python analysis/inputs.py data/inputs_<date>.csv  # measured flow, holdup, bubbles, geometry
+python analysis/tracer_probe.py --csv ... --design A --t-inject ... --x0 ... --xp ...   # probe t95 + measured D_L
+python analysis/ptv.py --video ... --scale ...    # circulation speed U0
+python analysis/cartridge_velocity.py data/cartridge_velocity.csv
+python analysis/bead_stability.py
+python analysis/vv20.py                           # model vs data, ASME V&V 20 form
+```
+
 ## Files
 
 | path | what |
@@ -47,8 +60,10 @@ python analysis/plot_measured_vs_predicted.py
 | `p2/designs.py` | flow fields for A and B |
 | `p2/gci.py` | grid convergence index |
 | `scripts/run_designs.py` | → `results/t_uniform.csv`, `results/grid_convergence.csv` |
-| `analysis/` | dye video → $`t_{\text{uniform}}`$; measured vs predicted |
-| `docs/` | derivation, pre-registration, dye protocol, open question, result |
+| `analysis/` | dye video → $`t_{\text{uniform}}`$ (plus decolor mode and mixing maps); conductivity probe; particle tracking; bead stability; V&V 20 comparison |
+| `firmware/` | Arduino conductivity-probe logger |
+| `data/` | templates for every Tier 1 measurement and the run log |
+| `docs/` | derivation, pre-registration, dye protocol, Tier 1 protocols, open question, result |
 
 ## Assumed vs measured
 

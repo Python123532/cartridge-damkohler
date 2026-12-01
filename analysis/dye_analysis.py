@@ -2,6 +2,9 @@
 # python analysis/dye_analysis.py --video data/A_rep1.mp4 --design A --replicate 1 \
 #     --calibration data/calibration.csv --t-inject 10.3 --roi y0 y1 x0 x1
 # python analysis/dye_analysis.py --self-test
+# --mode decolor   for the colour-change run. no calibration needed
+# --median 3       smooths out bubble specks
+# --map            saves when each window settles, to compare with predicted_maps.py
 import sys, csv, argparse
 from pathlib import Path
 import numpy as np
@@ -81,7 +84,35 @@ def t_uniform(t, W, tol=TOL, plateau_frac=0.1):
     return float(t[i]), dev
 
 
-def calibrate(cal_csv, I_blank, roi):
+def window_mix_times(t, W, tol=TOL, scale=None, plateau_frac=0.1):
+    # when each window settles for good
+    k = max(1, int(len(t) * plateau_frac))
+    final = np.nanmean(W[-k:], axis=0)
+    if scale is None:
+        dev = np.abs(W / final - 1)
+    else:
+        dev = np.abs(W - final) / scale
+    out = np.zeros(W.shape[1])
+    for j in range(W.shape[1]):
+        bad = np.where(~(dev[:, j] <= tol))[0]
+        if len(bad) == 0:
+            out[j] = t[0]
+        elif bad[-1] + 1 < len(t):
+            out[j] = t[bad[-1] + 1]
+        else:
+            out[j] = np.nan
+    return out, dev
+
+
+def decolor_tmix(t, W, tol=TOL):
+    # colour fades out. scale each window by how much it changes in total
+    contrast = np.abs(W[0] - np.nanmean(W[-max(1, len(t) // 10):], axis=0))
+    contrast = np.where(contrast > 0, contrast, np.nan)
+    times, dev = window_mix_times(t, W, tol, scale=contrast)
+    return float(np.nanmax(times)), np.nanmax(dev, axis=1), times
+
+
+def calibrate(cal_csv, I_blank, roi, channel=1):
     conc, absb = [], []
     with open(cal_csv) as f:
         for row in csv.DictReader(f):
@@ -90,8 +121,24 @@ def calibrate(cal_csv, I_blank, roi):
                 p = ROOT / p
             fr, _ = load_frames(p)
             conc.append(float(row["concentration_x"]))
-            absb.append(float(roi_mean(absorbance(fr, I_blank), roi).mean()))
+            absb.append(float(roi_mean(absorbance(fr, I_blank, channel), roi).mean()))
     return conc, absb
+
+
+def median_filter_frames(frames, size):
+    from scipy.ndimage import median_filter
+    return np.stack([median_filter(f, size=(size, size, 1)) for f in frames])
+
+
+def analyse_decolor(frames, fps, t_inject, roi, n=6, channel=2):
+    t_all = np.arange(len(frames)) / fps
+    after = t_all >= t_inject
+    A = frames[after][..., channel].astype(float)
+    W = window_means(A, roi, n)
+    t = t_all[after] - t_inject
+    tu, dev, times = decolor_tmix(t, W)
+    return dict(t=t, dev=dev, t_uniform=tu, cal_a1=np.nan, cal_a2=np.nan, cal_r2=np.nan,
+                c_final=float("nan"), frac_out_of_cal=0.0, window_times=times)
 
 
 def analyse(frames, fps, t_inject, roi, cal, n=6, channel=1):
@@ -113,8 +160,20 @@ def analyse(frames, fps, t_inject, roi, cal, n=6, channel=1):
     tu, dev = t_uniform(t, W)
     out_of_range = float(np.isnan(C[:, roi[0]:roi[1], roi[2]:roi[3]]).mean())
     c_final = float(np.nanmean(W[-max(1, len(t) // 10):]))
+    times, _ = window_mix_times(t, W)
     return dict(t=t, dev=dev, t_uniform=tu, cal_a1=a1, cal_a2=a2, cal_r2=r2,
-                c_final=c_final, frac_out_of_cal=out_of_range)
+                c_final=c_final, frac_out_of_cal=out_of_range, window_times=times)
+
+
+def write_map(res, design, rep, n):
+    M = np.asarray(res["window_times"]).reshape(n, n)   # rows = image rows, top first
+    RES.mkdir(exist_ok=True)
+    with open(RES / f"dye_map_{design}_{rep}.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["row_from_top"] + [f"col{j}" for j in range(n)])
+        for i in range(n):
+            w.writerow([i] + [f"{x:.2f}" for x in M[i]])
+    print(f"map: top row {np.nanmean(M[0]):.1f} s, rows below {np.nanmean(M[1:]):.1f} s")
 
 
 def write_outputs(res, design, rep, video):
@@ -190,6 +249,10 @@ def main():
     ap.add_argument("--windows", type=int, default=6)
     ap.add_argument("--every", type=int, default=1)
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--mode", choices=["dye", "decolor"], default="dye")
+    ap.add_argument("--channel", type=int, default=None, help="0 R, 1 G, 2 B")
+    ap.add_argument("--median", type=int, default=0)
+    ap.add_argument("--map", action="store_true")
     a = ap.parse_args()
 
     if a.self_test:
@@ -199,11 +262,23 @@ def main():
         return
 
     frames, fps = load_frames(a.video, a.every)
+    if a.median:
+        frames = median_filter_frames(frames, a.median)
+    if a.mode == "decolor":
+        res = analyse_decolor(frames, fps, a.t_inject, a.roi, a.windows, 2 if a.channel is None else a.channel)
+        write_outputs(res, a.design + "_decolor", a.replicate, a.video)
+        if a.map:
+            write_map(res, a.design + "_decolor", a.replicate, a.windows)
+        print(f"{a.design} rep {a.replicate} (decolor): t_uniform = {res['t_uniform']:.1f} s")
+        return
+    ch = 1 if a.channel is None else a.channel
     before = np.arange(len(frames)) / fps < a.t_inject - 0.2
-    I_blank = frames[before][..., 1].astype(float).mean(axis=0)
-    cal = calibrate(a.calibration, I_blank, a.roi)
-    res = analyse(frames, fps, a.t_inject, a.roi, cal, a.windows)
+    I_blank = frames[before][..., ch].astype(float).mean(axis=0)
+    cal = calibrate(a.calibration, I_blank, a.roi, ch)
+    res = analyse(frames, fps, a.t_inject, a.roi, cal, a.windows, ch)
     write_outputs(res, a.design, a.replicate, a.video)
+    if a.map:
+        write_map(res, a.design, a.replicate, a.windows)
     print(f"{a.design} rep {a.replicate}: t_uniform = {res['t_uniform']:.1f} s  "
           f"(cal R^2 {res['cal_r2']:.3f}, {100*res['frac_out_of_cal']:.2f}% of pixels above calibration)")
 

@@ -1,0 +1,15 @@
+quantity,value,unit,note
+air_volume_mL,100,mL,trial 1 (inverted cylinder)
+air_time_s,,s,trial 1
+air_volume_mL,100,mL,trial 2
+air_time_s,,s,trial 2
+air_volume_mL,100,mL,trial 3
+air_time_s,,s,trial 3
+level_still_mm,,mm,air off
+level_aerated_mm,,mm,air on
+scale_px_per_mm,,px/mm,ruler in bubble photo
+bubble_px,,px,one row per bubble (aim for 30+)
+jar_D_mm,,mm,calipers (3 readings)
+fill_H_mm,,mm,
+outlet_h_mm,,mm,Design A outlet holes
+stone_x_frac,,-,Design B stone centre / jar width

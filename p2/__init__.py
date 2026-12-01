@@ -1,1 +1,1 @@
-"""P2 — cartridge geometry vs. transport. Reference implementation."""
+"""Cartridge geometry vs transport."""
