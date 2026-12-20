@@ -1,9 +1,8 @@
-# Mixing time for every design: grid check at 28/56/112 plus the U0 x Dt sweep.
+# mixing time for every design: grid check (28/56/112) + U0 x Dt sweep
 # python scripts/run_designs.py   (~8 min)
 # writes results/t_uniform.csv, results/grid_convergence.csv, figures/t_uniform_designs.png
 import sys, csv, time
 from pathlib import Path
-import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -23,7 +22,7 @@ FIG.mkdir(exist_ok=True)
 GRIDS = (28, 56, 112)
 U0_C = 0.05
 DT_C = 3e-5
-COLORS = {"A_planar": "#2a78d6", "B_planar": "#eb6834", "A_axisym": "#1baf7a"}
+COLORS = {"A_planar": "tab:blue", "B_planar": "tab:orange", "A_axisym": "tab:green"}
 LABELS = {"A_planar": "A airlift, planar", "A_axisym": "A airlift, axisymmetric", "B_planar": "B passive, planar"}
 
 
@@ -33,7 +32,7 @@ def mix_time(name, n, U0, Dt, stagnant=False):
     if stagnant:
         D = stagnant_layer_D(g, Dt)
     r = run(g, psi, D, c0, t_end=1500, record_every=0.05)
-    assert r.mass_err < 1e-10   # mass should never leak
+    assert r.mass_err < 1e-10   # no mass leaks
     return r.t_uniform
 
 
@@ -58,7 +57,7 @@ for name in DESIGNS:
 for name in DESIGNS:
     for U0 in U0_SWEEP:
         for Dt in DT_SWEEP:
-            if not (U0 == U0_C and Dt == DT_C):   # already done above
+            if not (U0 == U0_C and Dt == DT_C):   # central case already done
                 t = mix_time(name, 56, U0, Dt)
                 rows.append({"design": name, "N": 56, "U0": U0, "Dt": Dt, "layer": "none", "t_uniform": t})
             if name.startswith("A"):
@@ -104,37 +103,37 @@ for name in DESIGNS:
         if v:
             print(f"  {name:9s} {layer:9s} {min(v):6.1f} - {max(v):6.1f} s")
 
-# figure: grid check on the left, sweep on the right
-plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
-                     "grid.color": "#e6e5e1", "grid.linewidth": 0.6, "font.size": 9, "figure.dpi": 150,
-                     "savefig.bbox": "tight"})
+# figure: grid check left, sweep right
 fig, (left, right) = plt.subplots(1, 2, figsize=(9, 3.4))
 
 for r in gci_rows:
     h = [1 / n for n in GRIDS]
-    left.plot(h, [r["t28"], r["t56"], r["t112"]], "o-", color=COLORS[r["design"]], lw=1.6, ms=5,
+    left.plot(h, [r["t28"], r["t56"], r["t112"]], "o-", color=COLORS[r["design"]],
               label=f"{LABELS[r['design']]} (GCI {r['GCI_fine_pct']:.1f}%)")
     left.plot([0], [r["t_extrap"]], "*", color=COLORS[r["design"]], ms=9)
 left.set_xlabel("grid spacing h = 1/N")
-left.set_ylabel("time to ±5% uniformity (s)")
+left.set_ylabel("time to 5% uniformity (s)")
 left.set_xlim(left=-0.002)
-left.set_title("Grid convergence, central case (★ = extrapolated)", loc="left", fontsize=10)
-left.legend(frameon=False, fontsize=7)
+left.set_title("Grid convergence (stars = extrapolated)", fontsize=10)
+left.legend(fontsize=7)
+left.grid(alpha=0.3)
 
 for i, name in enumerate(DESIGNS):
     plain = [r["t_uniform"] for r in rows if r["design"] == name and r["N"] == 56 and r["layer"] == "none"]
     stag = [r["t_uniform"] for r in rows if r["design"] == name and r["N"] == 56 and r["layer"] == "stagnant"]
-    right.scatter([i - 0.05] * len(plain), plain, marker="o", s=22, color=COLORS[name], alpha=0.85)
+    right.scatter([i - 0.05] * len(plain), plain, marker="o", s=22, color=COLORS[name])
     if stag:
-        right.scatter([i + 0.15] * len(stag), stag, marker="^", s=22, color=COLORS[name], alpha=0.85,
+        right.scatter([i + 0.15] * len(stag), stag, marker="^", s=22, color=COLORS[name],
                       label="stagnant layer" if i == 0 else None)
 right.set_xticks(range(3))
 right.set_xticklabels([LABELS[n].replace(", ", "\n") for n in DESIGNS], fontsize=8)
 right.set_yscale("log")
-right.set_ylabel("time to ±5% uniformity (s)")
-right.set_title(r"Sweep: $U_0$ × $D_t$ (9 cases each), N = 56", loc="left", fontsize=10)
-right.legend(frameon=False, fontsize=7)
+right.set_ylabel("time to 5% uniformity (s)")
+right.set_title("U0 x Dt sweep (9 cases each), N = 56", fontsize=10)
+right.legend(fontsize=7)
+right.grid(alpha=0.3)
 
-fig.savefig(FIG / "t_uniform_designs.png")
+fig.tight_layout()
+fig.savefig(FIG / "t_uniform_designs.png", dpi=150)
 plt.close(fig)
 print(f"\nruntime {time.time()-start:.0f} s")
