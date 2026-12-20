@@ -1,30 +1,22 @@
-# Model vs data: E = S - D, compared to u_val = sqrt(u_num^2 + u_input^2 + u_D^2).
-# |E| <= u_val pass, <= 3 u_val marginal, else fail.
+# model vs data: E = S - D, u_val = sqrt(u_num^2 + u_input^2 + u_D^2)
+# |E| <= u_val pass, <= 3 u_val marginal, else fail. tune on B only, test on A
 # run: python analysis/vv20.py
-#
-# S: solver value, finest grid. u_num: from the GCI.
-# u_input: rerun at measured U0 +- 20% if ptv data exist, else half the U0 sweep spread.
-# D, u_D: dye mean and its standard error, plus half the dye-probe gap if probe data exist.
-# if U0 or D_t get tuned to data, tune on B only and test on A.
-import sys, csv, json
+import sys, csv
 from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 RES = ROOT / "results"
-MODEL_FOR = {"A": ["A_planar", "A_axisym"], "B": ["B_planar"]}
+MODELS = {"A": ["A_planar", "A_axisym"], "B": ["B_planar"]}
 
 
-def read(path):
-    if not path.exists():
+def rd(p):
+    # no file = no rows
+    if not p.exists():
         return []
-    with open(path) as f:
+    with open(p) as f:
         return list(csv.DictReader(f))
-
-
-def u_val(u_num, u_input, u_D):
-    return float(np.sqrt(u_num ** 2 + u_input ** 2 + u_D ** 2))
 
 
 def verdict(E, uv):
@@ -35,18 +27,21 @@ def verdict(E, uv):
     return "FAIL (model off by about E)"
 
 
-def solver_value(model):
-    rows = read(RES / "t_uniform.csv")
+def solver(model):
+    # S from the finest grid, u_num from the GCI
+    rows = rd(RES / "t_uniform.csv")
     S = [float(r["t_uniform"]) for r in rows if r["design"] == model and r["N"] == "112"][0]
+    # U0 sweep on the coarse grid, only used if no measured U0
     sweep = [float(r["t_uniform"]) for r in rows if r["design"] == model and r["N"] == "56"
              and r["layer"] == "none" and float(r["Dt"]) == 3e-5]
-    g = [r for r in read(RES / "grid_convergence.csv") if r["design"] == model][0]
+    g = [r for r in rd(RES / "grid_convergence.csv") if r["design"] == model][0]
     Fs = 1.25 if g["asymptotic"] == "True" else 3.0
     u_num = float(g["GCI_fine_pct"]) / 100 * S / Fs
     return S, u_num, (max(sweep) - min(sweep)) / 2
 
 
-def u_input_measured(model, U0, sd):
+def u_in_measured(model, U0, sd):
+    # rerun at U0 -/+ sd, take half the spread
     from p2.designs import DESIGNS
     from p2.fv_solver import run
     ts = []
@@ -56,38 +51,40 @@ def u_input_measured(model, U0, sd):
     return abs(ts[1] - ts[0]) / 2
 
 
-def data_value(design):
-    dye = [float(r["t_uniform_s"]) for r in read(RES / "dye_tmix.csv")
+def data(design):
+    # dye mean D and its uncertainty (None if no dye data)
+    dye = [float(r["t_uniform_s"]) for r in rd(RES / "dye_tmix.csv")
            if r["design"] == design and r["t_uniform_s"] not in ("", "nan")]
     if not dye:
         return None
     D = float(np.mean(dye))
     u_D = float(np.std(dye, ddof=1) / np.sqrt(len(dye))) if len(dye) > 1 else D * 0.2
-    probe = [float(r["t95_s"]) for r in read(RES / "probe_tmix.csv") if r["design"] == design and r["t95_s"]]
+    # half the dye vs probe gap, if we have probe data
+    probe = [float(r["t95_s"]) for r in rd(RES / "probe_tmix.csv") if r["design"] == design and r["t95_s"]]
     gap = abs(D - np.mean(probe)) / 2 if probe else 0.0
     return D, float(np.sqrt(u_D ** 2 + gap ** 2)), len(dye), (float(np.mean(probe)) if probe else None)
 
 
 def main():
-    ptv = {r["design"]: r for r in read(RES / "ptv_speeds.csv")}
+    ptv = {r["design"]: r for r in rd(RES / "ptv_speeds.csv")}
     out = []
-    for design, models in MODEL_FOR.items():
-        dv = data_value(design)
+    for design, models in MODELS.items():
+        dv = data(design)
         if dv is None:
             print(f"{design}: no dye data yet")
             continue
         D, u_D, n, probe = dv
         for model in models:
-            S, u_num, u_in_sweep = solver_value(model)
+            S, u_num, u_sweep = solver(model)
             if design in ptv:
                 U0 = float(ptv[design]["p95_ms_U0"])
-                u_in = u_input_measured(model, U0, 0.2 * U0)
+                u_in = u_in_measured(model, U0, 0.2 * U0)
                 note = "u_input from measured U0 (+/-20%)"
             else:
-                u_in = u_in_sweep
+                u_in = u_sweep
                 note = "u_input from U0 sweep (no measured U0 yet)"
             E = S - D
-            uv = u_val(u_num, u_in, u_D)
+            uv = float(np.sqrt(u_num ** 2 + u_in ** 2 + u_D ** 2))
             v = verdict(E, uv)
             out.append(dict(design=design, model=model, S=S, D=D, n=n, E=E, u_num=u_num, u_input=u_in,
                             u_D=u_D, u_val=uv, verdict=v, note=note, probe_mean=probe))
